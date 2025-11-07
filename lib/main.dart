@@ -13,30 +13,37 @@ import 'package:water_delivery/splash_screen.dart';
 void main() {
   runApp(const ProviderScope(child: DeliveryStaffApp()));
 }
-
 final routerProvider = Provider<GoRouter>((ref) {
-  final authNotifier = ref.watch(authNotifierProvider);
+  final authCheck = ref.watch(authCheckProvider);
 
   return GoRouter(
     initialLocation: '/splash',
-    refreshListenable: authNotifier,
-    redirect: (context, state) {
-      final loggedIn = authNotifier.isLoggedIn;
-
-      if (!loggedIn && state.uri.path != '/login') return '/login';
-      if (loggedIn && state.uri.path == '/login') return '/home';
-
-      return null;
-    },
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(path: '/home', builder: (context, state) => const DeliveryStaffHome()),
     ],
+    redirect: (context, state) {
+      // While checking token, stay on splash
+      if (authCheck.isLoading) return '/splash';
+
+      final isLoggedIn = authCheck.value ?? false;
+
+      // Not logged in → go to login
+      if (!isLoggedIn && state.matchedLocation != '/login') {
+        return '/login';
+      }
+
+      // Logged in → go to home
+      if (isLoggedIn && state.matchedLocation == '/login') {
+        return '/home';
+      }
+
+      // Otherwise, no redirect
+      return null;
+    },
   );
 });
-
-
 
 class DeliveryStaffApp extends ConsumerWidget {
   const DeliveryStaffApp({super.key});

@@ -115,33 +115,31 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 );
                                 return;
                               }
-
-                              await ref
-                                  .read(loginProvider.notifier)
-                                  .login(phone, password);
+                              await ref.read(loginProvider.notifier).login(phone, password);
 
                               final state = ref.read(loginProvider);
 
                               if (state.hasValue && state.value != null) {
                                 final Staff staff = state.value!;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Welcome ${staff.staffName}!',
-                                    ),
-                                  ),
-                                );
 
-                                if (context.mounted) context.go('/home');
+                                // ✅ Refresh auth check after successful login
+                                await ref.refresh(authCheckProvider.future);
+
+                                // ✅ Navigate to home
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Welcome ${staff.staffName}!')),
+                                  );
+                                  context.go('/home');
+                                }
                               } else if (state.hasError) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(
-                                      'Login failed: ${state.error}',
-                                    ),
+                                    content: Text('Login failed: ${state.error}'),
                                   ),
                                 );
                               }
+
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.green,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:water_delivery/service/secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,6 +18,7 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
 
+    // Animation setup
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
@@ -30,20 +31,24 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
+    // Check token and navigate
     _checkTokenAndNavigate();
   }
 
   Future<void> _checkTokenAndNavigate() async {
-    final token = await SecureStorageService().getToken();
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token'); // ✅ SharedPreferences key
 
-    
+    // Wait 1 second for splash effect
     await Future.delayed(const Duration(milliseconds: 1000));
 
     if (!mounted) return;
 
     if (token != null && token.isNotEmpty) {
+      // Navigate to home if token exists
       context.go('/home');
     } else {
+      // Navigate to login if token missing
       context.go('/login');
     }
   }

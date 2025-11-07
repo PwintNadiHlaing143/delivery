@@ -10,24 +10,29 @@ final apiServiceProvider = Provider<ApiService>((ref) => ApiService());
 
 final loginProvider =
     StateNotifierProvider<LoginNotifier, AsyncValue<Staff?>>((ref) {
-  final api = ref.watch(apiServiceProvider);
-  return LoginNotifier(api);
+  return LoginNotifier(ref.watch(apiServiceProvider));
 });
 
-final authProvider = FutureProvider<bool>((ref) async {
-  final storage = SecureStorageService();
-  final token = await storage.getToken();
-  return token != null && token.isNotEmpty;
+final authCheckProvider = FutureProvider<bool>((ref) async {
+  return ref.watch(apiServiceProvider).validateToken();
+});
+
+final profileProvider = FutureProvider<Staff?>((ref) async {
+  return ref.watch(apiServiceProvider).getProfile();
+});
+
+final ordersProvider = FutureProvider<List<DeliveryOrder>>((ref) async {
+  return ref.watch(apiServiceProvider).fetchAssignedOrders();
 });
 
 class LoginNotifier extends StateNotifier<AsyncValue<Staff?>> {
-  final ApiService apiService;
-  LoginNotifier(this.apiService) : super(const AsyncData(null));
+  final ApiService api;
+  LoginNotifier(this.api) : super(const AsyncData(null));
 
   Future<void> login(String phone, String password) async {
     state = const AsyncLoading();
     try {
-      final result = await apiService.loginStaff(phone, password);
+      final result = await api.loginStaff(phone, password);
       if (result['success'] == true) {
         state = AsyncData(result['staff']);
       } else {
@@ -37,15 +42,14 @@ class LoginNotifier extends StateNotifier<AsyncValue<Staff?>> {
       state = AsyncError(e, StackTrace.current);
     }
   }
- 
-// Orders Provider
-final ordersProvider = FutureProvider<List<DeliveryOrder>>((ref) async {
-  final api = ref.watch(apiServiceProvider);
-  return api.fetchAssignedOrders();
-});
-
 }
 
+// ✅ Replace SecureStorage with SharedPrefs
+final authProvider = FutureProvider<bool>((ref) async {
+  final storage = SharedPrefsService();
+  final token = await storage.getToken();
+  return token != null && token.isNotEmpty;
+});
 
 final authNotifierProvider = ChangeNotifierProvider<AuthNotifier>((ref) {
   return AuthNotifier();
@@ -60,21 +64,20 @@ class AuthNotifier extends ChangeNotifier {
   }
 
   Future<void> _checkToken() async {
-    final token = await SecureStorageService().getToken();
+    final token = await SharedPrefsService().getToken();
     _isLoggedIn = token != null && token.isNotEmpty;
     notifyListeners();
   }
 
   Future<void> login(String token) async {
-    await SecureStorageService().saveToken(token);
+    await SharedPrefsService().saveToken(token);
     _isLoggedIn = true;
     notifyListeners();
   }
 
   Future<void> logout() async {
-    await SecureStorageService().deleteToken();
+    await SharedPrefsService().deleteToken();
     _isLoggedIn = false;
     notifyListeners();
   }
 }
-

@@ -1,20 +1,23 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class SecureStorageService {
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+class SharedPrefsService {
+  static const String _tokenKey = "auth_token";
 
-  // Save token
+  /// Save token
   Future<void> saveToken(String token) async {
-    await _storage.write(key: 'token', value: token);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tokenKey, token);
   }
 
-  // Read token
+  /// Get token
   Future<String?> getToken() async {
-    return await _storage.read(key: 'token');
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_tokenKey);
   }
 
-  // Delete token
+  /// Delete token
   Future<void> deleteToken() async {
-    await _storage.delete(key: 'token');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
   }
 }
