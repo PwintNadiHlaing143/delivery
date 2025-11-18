@@ -122,7 +122,7 @@ class ProfilePage extends ConsumerWidget {
           }
 
           return Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.only(left:20,top: 100,right: 20,bottom: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -154,9 +154,10 @@ class ProfilePage extends ConsumerWidget {
                       const Divider(color: Colors.white24, height: 30),
                       _buildInfoRow('Phone Number', staff.staffPhone),
                       const Divider(color: Colors.white24, height: 30),
-                      _buildInfoRow('Group Name', staff.groupId.toString()), // or groupName if API provides
+                      _buildInfoRow('Group Name', staff.groupName.toString()), // or groupName if API provides
                       const Divider(color: Colors.white24, height: 30),
                       _buildInfoRow('Address', staff.staffAddress),
+                      
                     ],
                   ),
                 ),

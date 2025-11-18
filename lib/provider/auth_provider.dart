@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:water_delivery/model/delivery_model.dart';
 import 'package:water_delivery/model/delivery_order.dart';
 import 'package:water_delivery/service/api_service.dart';
-import 'package:water_delivery/service/secure_storage.dart';
+import 'package:water_delivery/service/share_pre.dart';
 
 final apiServiceProvider = Provider<ApiService>((ref) => ApiService());
 
@@ -21,9 +21,9 @@ final profileProvider = FutureProvider<Staff?>((ref) async {
   return ref.watch(apiServiceProvider).getProfile();
 });
 
-final ordersProvider = FutureProvider<List<DeliveryOrder>>((ref) async {
-  return ref.watch(apiServiceProvider).fetchAssignedOrders();
-});
+// final ordersProvider = FutureProvider<List<DeliveryOrder>>((ref) async {
+//   return ref.watch(apiServiceProvider).fetchAssignedOrders();
+// });
 
 class LoginNotifier extends StateNotifier<AsyncValue<Staff?>> {
   final ApiService api;

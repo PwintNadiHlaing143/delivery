@@ -73,7 +73,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       hintText: 'Phone Number',
                       prefixIcon: const Icon(Icons.phone),
                       filled: true,
-                      fillColor: Colors.grey[100],
+                      fillColor: Colors.black,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide.none,
@@ -89,7 +89,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       hintText: 'Password',
                       prefixIcon: const Icon(Icons.lock),
                       filled: true,
-                      fillColor: Colors.grey[100],
+                      fillColor: Colors.black,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide.none,

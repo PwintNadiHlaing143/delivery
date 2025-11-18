@@ -1,159 +1,253 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/http.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:marquee/marquee.dart';
+import 'package:water_delivery/delivery_confirmation_dialog.dart' show DeliveryConfirmationDialog, DeliveryConfirmationScreen;
 // import 'package:latlong2/latlong.dart';
 import 'package:water_delivery/model/delivery_order.dart';
 import 'package:water_delivery/provider/order_provider.dart';
 import 'package:water_delivery/service/api_service.dart';
 //import 'package:latlong2/latlong.dart';
 
-class RoutePage extends ConsumerWidget {
+class RoutePage extends ConsumerStatefulWidget {
   const RoutePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RoutePage> createState() => _RoutePageState();
+}
+
+class _RoutePageState extends ConsumerState<RoutePage> {
+  int? collapsedUserId;
+
+  @override
+  void initState() {
+    super.initState();
+
+    
+    /// ✅ Use post-frame callback (safe after widget is mounted)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(ordersProvider.notifier).refresh();
+      }
+    });
+
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ordersAsync = ref.watch(ordersProvider);
 
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: const Text('Delivery Routes')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Current Routes',
-              style: TextStyle(
-                fontSize: 22,
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const DeliveryMapScreen(),
-                  ),
-                );
-              },
-              child: Container(
-                height: 200,
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.grey[900],
-                  borderRadius: BorderRadius.circular(10),
+        child: ordersAsync.when(
+          data: (orders) {
+            if (orders.isEmpty) {
+              return const Center(
+                child: Text(
+                  "No active delivery routes found.",
+                  style: TextStyle(color: Colors.white),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(
-                      Icons.navigation_rounded,
-                      color: Colors.green,
-                      size: 40,
-                    ),
-                    SizedBox(height: 10),
-                    Text(
-                      'Live Route Navigation',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
+              );
+            }
+
+            // ✅ Group orders by user_id
+            final groupedOrders = <int, List<DeliveryOrder>>{};
+            for (var order in orders) {
+              groupedOrders.putIfAbsent(order.userId, () => []).add(order);
+            }
+
+            final totalPending = groupedOrders.length;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Current Routes',
+                  style: TextStyle(
+                    fontSize: 22,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // ✅ Manual Refresh Button (optional)
+                // Align(
+                //   alignment: Alignment.centerRight,
+                //   child: IconButton(
+                //     icon: const Icon(Icons.refresh, color: Colors.white),
+                //     onPressed: () {
+                //       ref.refresh(ordersProvider.notifier).loadOrders();
+                //     },
+                //   ),
+                // ),
+
+                // ✅ Navigation Container
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const DeliveryMapScreen(),
                       ),
+                    );
+                  },
+                  child: Container(
+                    height: 200,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[900],
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    SizedBox(height: 5),
-                    Text(
-                      '3 locations pending.',
-                      style: TextStyle(color: Colors.grey, fontSize: 14),
-                    ),
-                    SizedBox(height: 10),
-                    Row(
+                    child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CircleAvatar(radius: 4, backgroundColor: Colors.red),
-                        SizedBox(width: 5),
-                        CircleAvatar(radius: 4, backgroundColor: Colors.red),
-                        SizedBox(width: 5),
-                        CircleAvatar(radius: 4, backgroundColor: Colors.red),
+                        const Icon(Icons.navigation_rounded,
+                            color: Colors.green, size: 40),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Live Route Navigation',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '$totalPending location${totalPending > 1 ? 's' : ''} pending..',
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 14,
+                          ),
+                        ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Remaining Deliveries',
-              style: TextStyle(
-                fontSize: 22,
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 15),
-            ordersAsync.when(
-              data: (orders) {
-                if (orders.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No orders assigned yet',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  );
-                }
 
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: orders
-                      .map(
-                        (order) => Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: DeliveryCard(order: order),
+                const SizedBox(height: 20),
+
+                // ✅ Grouped Orders
+                ...groupedOrders.entries.map((entry) {
+                  final userId = entry.key;
+                  final userOrders = entry.value;
+                  final firstOrder = userOrders.first;
+                  final userAddress = firstOrder.address;
+                  final township = firstOrder.township;
+                  final totalOrders = userOrders.length;
+                  final isCollapsed = collapsedUserId == userId;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Marquee text
+                      SizedBox(
+                        height: 30,
+                        width: double.infinity,
+                        child: Marquee(
+                          text:
+                              "$userAddress, $township has $totalOrders order${totalOrders > 1 ? 's' : ''}",
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.redAccent,
+                          ),
                         ),
-                      )
-                      .toList(),
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(
-                child: Text(
-                  '❌ Error: $err',
-                  style: const TextStyle(color: Colors.redAccent),
-                ),
-              ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Remaining Deliveries',
+                            style: TextStyle(
+                              fontSize: 22,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                collapsedUserId =
+                                    isCollapsed ? null : userId;
+                              });
+                            },
+                            child: Icon(
+                              isCollapsed
+                                  ? Icons.keyboard_arrow_down
+                                  : Icons.keyboard_arrow_up,
+                              size: 35,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 15),
+                      Column(
+                        children: (isCollapsed
+                                ? [userOrders.first]
+                                : userOrders)
+                            .map(
+                              (order) => Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: DeliveryCard(order: order),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      const Divider(color: Colors.grey),
+                    ],
+                  );
+                }),
+              ],
+            );
+          },
+          loading: () => const Center(
+              child: CircularProgressIndicator(color: Colors.white)),
+          error: (err, _) => Center(
+            child: Text(
+              '❌ Error: $err',
+              style: const TextStyle(color: Colors.redAccent),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class DeliveryMapScreen extends StatefulWidget {
+
+
+class DeliveryMapScreen extends ConsumerStatefulWidget {
   const DeliveryMapScreen({super.key});
 
   @override
-  State<DeliveryMapScreen> createState() => _DeliveryMapScreenState();
+  ConsumerState<DeliveryMapScreen> createState() => _DeliveryMapScreenState();
 }
 
-class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
+class _DeliveryMapScreenState extends ConsumerState<DeliveryMapScreen> {
   LatLng? staffLocation;
-  List<DeliveryOrder> assignedOrders = [];
   Map<int, LatLng> orderLocations = {};
   List<LatLng> routePoints = [];
   bool isLoading = true;
 
   final MapController _mapController = MapController();
-  final ApiService apiService = ApiService();
+  StreamSubscription<Position>? _positionStreamSub;
 
   @override
   void initState() {
@@ -161,98 +255,117 @@ class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
     _initializeMap();
   }
 
-  Future<void> _initializeMap() async {
-    try {
-      await _fetchOrders();
-      await _determineStaffLocation();
-      await _geocodeOrders();
-      await _buildRoute();
-
-      setState(() => isLoading = false);
-
-      // Move map to staff location or first order
-      final center = staffLocation ?? orderLocations.values.firstOrNull;
-      if (center != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _mapController.move(center, 14.0);
-        });
-      }
-    } catch (e) {
-      _showSnack("Error initializing map: $e");
-      setState(() => isLoading = false);
-    }
+  @override
+  void dispose() {
+    _positionStreamSub?.cancel();
+    super.dispose();
   }
 
-  Future<void> _fetchOrders() async {
+  Future<void> _initializeMap() async {
+    setState(() => isLoading = true);
+
     try {
-      assignedOrders = await apiService.fetchAssignedOrders();
+      await _determineStaffLocation();
+      await _loadOrders();
+      await _buildRoute();
+      if (!mounted) return;
+
+      setState(() => isLoading = false);
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fitAllMarkers();
+      });
     } catch (e) {
-      debugPrint("Fetch orders error: $e");
-      _showSnack("Failed to fetch orders");
+      _showSnack("Error initializing map: $e");
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   Future<void> _determineStaffLocation() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      _showSnack("Enable location services");
-      return;
-    }
-
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return;
-    }
-    if (permission == LocationPermission.deniedForever) return;
-
-    final pos = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high,
-    );
-    staffLocation = LatLng(pos.latitude, pos.longitude);
-
-    // Live updates
-    Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 5,
-      ),
-    ).listen((Position pos) {
-      setState(() {
-        staffLocation = LatLng(pos.latitude, pos.longitude);
-        _buildRoute(); // update route live
-      });
-    });
-  }
-
-  Future<void> _geocodeOrders() async {
-    for (var order in assignedOrders) {
-      final address = "${order.address}, ${order.township}, Yangon, Myanmar";
-      final latLng = await _getLatLngFromAddress(address);
-      if (latLng != null) {
-        order.latLng = latLng;
-        orderLocations[order.orderId] = latLng;
-      }
-    }
-
-    assignedOrders = assignedOrders
-        .where((o) => orderLocations.containsKey(o.orderId))
-        .toList();
-  }
-
-  Future<LatLng?> _getLatLngFromAddress(String address) async {
-    final uri = Uri.parse(
-      "https://nominatim.openstreetmap.org/search?q=$address&format=json&limit=1",
-    );
     try {
-      final res = await http.get(uri, headers: {'User-Agent': 'FlutterApp'});
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _showSnack("❌ Please enable location services.");
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          _showSnack("⚠️ Location permission denied.");
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        _showSnack("🚫 Location permission permanently denied.");
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      setState(() => staffLocation = LatLng(pos.latitude, pos.longitude));
+
+      // Live location updates
+      _positionStreamSub =
+          Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 10,
+            ),
+          ).listen((pos) {
+            if (!mounted) return;
+            setState(() => staffLocation = LatLng(pos.latitude, pos.longitude));
+          });
+    } catch (e) {
+      debugPrint("❌ Error determining location: $e");
+    }
+  }
+
+  // Load orders from API
+  Future<void> _loadOrders() async {
+    final ordersState = ref.read(ordersProvider);
+
+    // Trigger fetch
+    await ref.read(ordersProvider.notifier).loadOrders();
+
+    final orders = ref
+        .read(ordersProvider)
+        .maybeWhen(data: (orders) => orders, orElse: () => []);
+
+    // Geocode each order (convert address to LatLng)
+    Map<int, LatLng> tempMap = {};
+    for (var order in orders) {
+      LatLng? latLng = await _getLatLngFromAddress(order.address);
+      if (latLng != null) tempMap[order.orderId] = latLng;
+    }
+
+    if (!mounted) return;
+    setState(() => orderLocations = tempMap);
+  }
+
+  // Use OpenStreetMap Nominatim API
+  Future<LatLng?> _getLatLngFromAddress(String address) async {
+    try {
+      final uri = Uri.https("nominatim.openstreetmap.org", "/search", {
+        "q": address,
+        "format": "json",
+        "limit": "1",
+      });
+
+      final res = await http.get(
+        uri,
+        headers: {'User-Agent': 'FlutterDeliveryApp/1.0'},
+      );
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data.isNotEmpty) {
-          return LatLng(
-            double.parse(data[0]['lat']),
-            double.parse(data[0]['lon']),
-          );
+          final lat = double.tryParse(data[0]['lat']);
+          final lon = double.tryParse(data[0]['lon']);
+          if (lat != null && lon != null) return LatLng(lat, lon);
         }
       }
     } catch (e) {
@@ -261,26 +374,32 @@ class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
     return null;
   }
 
+  // Build route from staff location -> each order
   Future<void> _buildRoute() async {
-    if (staffLocation == null || assignedOrders.isEmpty) return;
+    if (staffLocation == null || orderLocations.isEmpty) return;
+
     List<LatLng> points = [];
     LatLng last = staffLocation!;
 
-    for (var order in assignedOrders) {
-      final dest = order.latLng!;
+    for (var dest in orderLocations.values) {
       final segment = await _fetchRoutePoints(last, dest);
       points.addAll(segment);
       last = dest;
     }
 
+    if (!mounted) return;
     setState(() => routePoints = points);
   }
 
+  // Fetch polyline points from OSRM
   Future<List<LatLng>> _fetchRoutePoints(LatLng start, LatLng end) async {
-    final uri = Uri.parse(
-      "https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson",
-    );
     try {
+      final uri = Uri.parse(
+        "https://router.project-osrm.org/route/v1/driving/"
+        "${start.longitude},${start.latitude};${end.longitude},${end.latitude}"
+        "?overview=full&geometries=geojson",
+      );
+
       final res = await http.get(uri);
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
@@ -295,29 +414,65 @@ class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
     return [];
   }
 
+  void _fitAllMarkers() {
+    if (orderLocations.isEmpty && staffLocation == null) return;
+
+    final points = <LatLng>[];
+    if (staffLocation != null) points.add(staffLocation!);
+    points.addAll(orderLocations.values);
+
+    final minLat = points
+        .map((p) => p.latitude)
+        .reduce((a, b) => a < b ? a : b);
+    final maxLat = points
+        .map((p) => p.latitude)
+        .reduce((a, b) => a > b ? a : b);
+    final minLng = points
+        .map((p) => p.longitude)
+        .reduce((a, b) => a < b ? a : b);
+    final maxLng = points
+        .map((p) => p.longitude)
+        .reduce((a, b) => a > b ? a : b);
+
+    final bounds = LatLngBounds(LatLng(minLat, minLng), LatLng(maxLat, maxLng));
+    _mapController.fitCamera(
+      CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(50)),
+    );
+  }
+
   void _showSnack(String msg) {
-    if (mounted)
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final ordersState = ref.watch(ordersProvider);
+
     return Scaffold(
-      appBar: AppBar(title: const Text("Delivery Map")),
+      appBar: AppBar(
+        title: const Text("My Delivery Map"),
+        backgroundColor: Colors.teal,
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _initializeMap,
+        backgroundColor: Colors.teal,
+        child: const Icon(Icons.refresh),
+      ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : FlutterMap(
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: staffLocation ?? LatLng(16.8409, 96.1735),
-                initialZoom: 14,
+                initialZoom: 13.0,
               ),
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.delivery_app',
                 ),
-                // Route polyline
+                // Route
                 if (routePoints.isNotEmpty)
                   PolylineLayer(
                     polylines: [
@@ -346,53 +501,44 @@ class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
                   ),
                 // Order markers
                 MarkerLayer(
-                  markers: assignedOrders
-                      .map((order) {
-                        final latLng = order.latLng;
-                        if (latLng == null) return null;
-                        return Marker(
-                          point: latLng,
-                          width: 80,
-                          height: 80,
-                          child: GestureDetector(
-                            onTap: () {
-                              showModalBottomSheet(
-                                context: context,
-                                builder: (_) => Container(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        "🏠 ${order.address}",
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Text("📞 ${order.phoneNumber}"),
-                                      Text("📍 ${order.township}"),
-                                      Text("📦 Quantity: ${order.quantity}"),
-                                      Text(
-                                        "💰 ${order.totalAmount.toStringAsFixed(2)} Ks",
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                            child: const Icon(
-                              Icons.location_on,
-                              color: Colors.redAccent,
-                              size: 40,
+                  markers: orderLocations.entries.map((entry) {
+                    final id = entry.key;
+                    final latLng = entry.value;
+                    final order = ordersState.maybeWhen(
+                      data: (orders) =>
+                          orders.firstWhere((o) => o.orderId == id),
+                      orElse: () => null,
+                    );
+
+                    return Marker(
+                      point: latLng,
+                      width: 80,
+                      height: 80,
+                      child: GestureDetector(
+                        onTap: () {
+                          if (order == null) return;
+                          showModalBottomSheet(
+                            context: context,
+                            builder: (_) => Container(
+                              padding: const EdgeInsets.all(16),
+                              child: Text(
+                                "Order ID: ${order.orderId}\n"
+                                "Address: ${order.address}\n"
+                                "Quantity: ${order.quantity}\n"
+                                "Total: ${order.totalAmount} MMK",
+                                style: const TextStyle(fontSize: 16),
+                              ),
                             ),
-                          ),
-                        );
-                      })
-                      .whereType<Marker>()
-                      .toList(),
+                          );
+                        },
+                        child: const Icon(
+                          Icons.location_on,
+                          color: Colors.redAccent,
+                          size: 40,
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ],
             ),
@@ -400,18 +546,30 @@ class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
   }
 }
 
-/// Extension for safe firstOrNull
-extension IterableExtensions<E> on Iterable<E> {
-  E? get firstOrNull => isEmpty ? null : first;
+// OrdersNotifier
+class OrdersNotifier extends StateNotifier<AsyncValue<List<DeliveryOrder>>> {
+  final ApiService api;
+  OrdersNotifier(this.api) : super(const AsyncValue.loading()) {
+    loadOrders();
+  }
+
+  Future<void> loadOrders() async {
+    try {
+      final orders = await api.fetchAssignedOrders();
+      state = AsyncValue.data(orders);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
 }
 
-class DeliveryCard extends StatelessWidget {
+class DeliveryCard extends ConsumerWidget {
   final DeliveryOrder order;
 
   const DeliveryCard({super.key, required this.order});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -466,6 +624,11 @@ class DeliveryCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
+            'Product name: ${order.productName}',
+            style: const TextStyle(color: Colors.grey, fontSize: 14),
+          ),
+          const SizedBox(height: 4),
+          Text(
             'Quantity: ${order.quantity}',
             style: const TextStyle(color: Colors.white70, fontSize: 14),
           ),
@@ -491,8 +654,14 @@ class DeliveryCard extends StatelessWidget {
                 ),
               ),
               onPressed: () {
-                _showDialog(context);
-              },
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => DeliveryConfirmationScreen(order: order),
+    ),
+  );
+},
+
               child: const Text(
                 'Submit as Delivered',
                 style: TextStyle(
@@ -507,214 +676,5 @@ class DeliveryCard extends StatelessWidget {
     );
   }
 
-  void _showDialog(BuildContext context) {
-    final TextEditingController cashController = TextEditingController();
-    final TextEditingController changeController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        int bottles = 0; // Local value for stepper
-
-        void _increment() {
-          if (bottles < 100) bottles++;
-        }
-
-        void _decrement() {
-          if (bottles > 0) bottles--;
-        }
-
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              backgroundColor: const Color(0xFF1E1E2C),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              title: const Text(
-                "Finalize Delivery: Order O1001",
-                style: TextStyle(
-                  fontSize: 18,
-                  color: Colors.greenAccent,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      "Return Bottles Collected",
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 5),
-
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2C2C3C),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        
-                        children: [
-                          // Number display
-                          Container(
-                            width: double.infinity,
-                            alignment: Alignment.center,
-                            child: Center(
-                              child: Text(
-                                bottles.toString(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(width: 100),
-
-                          // Column for + and - buttons
-                          Column(
-                           
-                            children: [
-                              // Increment button
-                              InkWell(
-                                onTap: () => setState(_increment),
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  child: const Icon(
-                                    Icons.add,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              // Decrement button
-                              InkWell(
-                                onTap: () => setState(_decrement),
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  child: const Icon(
-                                    Icons.remove,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 15),
-                    const Text(
-                      "Cash Collect (MMK)",
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 5),
-
-                    // Cash collect field
-                    TextField(
-                      controller: cashController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        hintText: "0.00",
-                        hintStyle: const TextStyle(color: Colors.white38),
-                        filled: true,
-                        fillColor: const Color(0xFF2C2C3C),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      style: const TextStyle(color: Colors.white),
-                    ),
-
-                    const SizedBox(height: 15),
-                    const Text(
-                      "Change Returned Amount (MMK)",
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 5),
-
-                    // Change returned field
-                    TextField(
-                      controller: changeController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        hintText: "0.00",
-                        hintStyle: const TextStyle(color: Colors.white38),
-                        filled: true,
-                        fillColor: const Color(0xFF2C2C3C),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      style: const TextStyle(color: Colors.white),
-                    ),
-
-                    const SizedBox(height: 12),
-                    const Text(
-                      "Please ensure all required fields are accurate before submission.",
-                      style: TextStyle(color: Colors.redAccent, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              actionsPadding: const EdgeInsets.only(right: 12, bottom: 8),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: const Color(0xFF2C2C3C),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                  ),
-                  child: const Text("Cancel"),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    String cash = cashController.text;
-                    String change = changeController.text;
-
-                    debugPrint(
-                      "Bottles: $bottles, Cash: $cash, Change: $change",
-                    );
-
-                    // TODO: Add confirm delivery logic here
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.greenAccent,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                  ),
-                  child: const Text("Confirm Delivery"),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
+ 
 }
