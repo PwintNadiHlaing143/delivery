@@ -9,11 +9,13 @@ import 'package:water_delivery/service/api_service.dart';
 
 // ✅ Provider for completed orders (with pagination)
 final completedOrdersNotifier =
-    StateNotifierProvider<CompletedOrdersNotifier, AsyncValue<List<DeliveryOrder>>>(
-  (ref) => CompletedOrdersNotifier(ApiService()),
-);
+    StateNotifierProvider<
+      CompletedOrdersNotifier,
+      AsyncValue<List<DeliveryOrder>>
+    >((ref) => CompletedOrdersNotifier(ApiService()));
 
-class CompletedOrdersNotifier extends StateNotifier<AsyncValue<List<DeliveryOrder>>> {
+class CompletedOrdersNotifier
+    extends StateNotifier<AsyncValue<List<DeliveryOrder>>> {
   final ApiService api;
   int currentPage = 1;
   int lastPage = 1;
@@ -65,7 +67,8 @@ class DeliveryHistoryScreen extends ConsumerStatefulWidget {
   const DeliveryHistoryScreen({super.key});
 
   @override
-  ConsumerState<DeliveryHistoryScreen> createState() => _DeliveryHistoryScreenState();
+  ConsumerState<DeliveryHistoryScreen> createState() =>
+      _DeliveryHistoryScreenState();
 }
 
 class _DeliveryHistoryScreenState extends ConsumerState<DeliveryHistoryScreen>
@@ -95,44 +98,47 @@ class _DeliveryHistoryScreenState extends ConsumerState<DeliveryHistoryScreen>
   }
 
   @override
-Widget build(BuildContext context) {
-  final ordersAsync = ref.watch(completedOrdersNotifier);
+  Widget build(BuildContext context) {
+    final ordersAsync = ref.watch(completedOrdersNotifier);
 
-  return DefaultTabController(
-    length: 1, 
-    child: Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
+    return DefaultTabController(
+      length: 1,
+      child: Scaffold(
         backgroundColor: Colors.black,
-        title: const Text('Delivery History'),
-       
-      ),
-      body: ordersAsync.when(
-        data: (orders) {
-          final deliveredOrders = orders
-              .where((o) => o.deliveryStatus.trim().toLowerCase() == 'completed')
-              .toList();
-
-          return TabBarView(
-            children: [
-              _PaginatedOrderList(
-                  orders: deliveredOrders, statusLabel: "Delivered"),
-            ],
-          );
-        },
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: Color(0xFF18A06A)),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          title: const Text('Delivery History'),
         ),
-        error: (error, _) => Center(
-          child: Text(
-            "❌ Error: $error",
-            style: const TextStyle(color: Colors.redAccent),
+        body: ordersAsync.when(
+          data: (orders) {
+            final deliveredOrders = orders
+                .where(
+                  (o) => o.deliveryStatus.trim().toLowerCase() == 'completed',
+                )
+                .toList();
+
+            return TabBarView(
+              children: [
+                _PaginatedOrderList(
+                  orders: deliveredOrders,
+                  statusLabel: "Delivered",
+                ),
+              ],
+            );
+          },
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: Color(0xFF18A06A)),
+          ),
+          error: (error, _) => Center(
+            child: Text(
+              "❌ Error: $error",
+              style: const TextStyle(color: Colors.redAccent),
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 // ✅ Paginated order list
@@ -140,13 +146,11 @@ class _PaginatedOrderList extends ConsumerStatefulWidget {
   final List<DeliveryOrder> orders;
   final String statusLabel;
 
-  const _PaginatedOrderList({
-    required this.orders,
-    required this.statusLabel,
-  });
+  const _PaginatedOrderList({required this.orders, required this.statusLabel});
 
   @override
-  ConsumerState<_PaginatedOrderList> createState() => _PaginatedOrderListState();
+  ConsumerState<_PaginatedOrderList> createState() =>
+      _PaginatedOrderListState();
 }
 
 class _PaginatedOrderListState extends ConsumerState<_PaginatedOrderList> {
@@ -236,9 +240,12 @@ class _PaginatedOrderListState extends ConsumerState<_PaginatedOrderList> {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: order.deliveryStatus.trim().toLowerCase() ==
+                          color:
+                              order.deliveryStatus.trim().toLowerCase() ==
                                   'completed'
                               ? const Color(0xFF18A06A)
                               : Colors.orangeAccent,
@@ -256,15 +263,21 @@ class _PaginatedOrderListState extends ConsumerState<_PaginatedOrderList> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(order.address,
-                      style: const TextStyle(color: Colors.white70)),
+                  Text(
+                    order.address,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                   const Divider(height: 20, color: Colors.white10),
                   _buildRow("Delivered Date: ", deliveryDate),
                   _buildRow("Empty Bottles: ", "${order.emptyCollected}"),
-                  _buildRow("Change Returned: ",
-                      "${order.changeReturn.toString()} MMK"),
-                  _buildRow("Total Amount: ",
-                      "${(order.soldPrice * order.deliveredQuantity).toStringAsFixed(2)} MMK"),
+                  _buildRow(
+                    "Change Returned: ",
+                    "${order.changeReturn.toString()} MMK",
+                  ),
+                  _buildRow(
+                    "Total Amount: ",
+                    "${(order.soldPrice * order.deliveredQuantity).toStringAsFixed(2)} MMK",
+                  ),
                 ],
               ),
             ),

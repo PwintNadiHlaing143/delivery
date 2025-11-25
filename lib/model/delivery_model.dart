@@ -3,7 +3,7 @@ class Staff {
   final String staffName;
   final String staffPhone;
   final String staffAddress;
-  final int staffStatus;
+  final bool staffStatus;
   final String groupName;
   final String? createdAt;
   final String? updatedAt;

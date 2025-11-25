@@ -10,7 +10,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/http.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:marquee/marquee.dart';
-import 'package:water_delivery/delivery_confirmation_dialog.dart' show DeliveryConfirmationDialog, DeliveryConfirmationScreen;
+import 'package:water_delivery/delivery_confirmation_dialog.dart'
+    show DeliveryConfirmationDialog, DeliveryConfirmationScreen;
 // import 'package:latlong2/latlong.dart';
 import 'package:water_delivery/model/delivery_order.dart';
 import 'package:water_delivery/provider/order_provider.dart';
@@ -31,14 +32,12 @@ class _RoutePageState extends ConsumerState<RoutePage> {
   void initState() {
     super.initState();
 
-    
     /// ✅ Use post-frame callback (safe after widget is mounted)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(ordersProvider.notifier).refresh();
       }
     });
-
   }
 
   @override
@@ -60,7 +59,6 @@ class _RoutePageState extends ConsumerState<RoutePage> {
               );
             }
 
-            // ✅ Group orders by user_id
             final groupedOrders = <int, List<DeliveryOrder>>{};
             for (var order in orders) {
               groupedOrders.putIfAbsent(order.userId, () => []).add(order);
@@ -80,17 +78,6 @@ class _RoutePageState extends ConsumerState<RoutePage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-
-                // ✅ Manual Refresh Button (optional)
-                // Align(
-                //   alignment: Alignment.centerRight,
-                //   child: IconButton(
-                //     icon: const Icon(Icons.refresh, color: Colors.white),
-                //     onPressed: () {
-                //       ref.refresh(ordersProvider.notifier).loadOrders();
-                //     },
-                //   ),
-                // ),
 
                 // ✅ Navigation Container
                 GestureDetector(
@@ -113,8 +100,11 @@ class _RoutePageState extends ConsumerState<RoutePage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.navigation_rounded,
-                            color: Colors.green, size: 40),
+                        const Icon(
+                          Icons.navigation_rounded,
+                          color: Colors.green,
+                          size: 40,
+                        ),
                         const SizedBox(height: 10),
                         const Text(
                           'Live Route Navigation',
@@ -182,8 +172,7 @@ class _RoutePageState extends ConsumerState<RoutePage> {
                           GestureDetector(
                             onTap: () {
                               setState(() {
-                                collapsedUserId =
-                                    isCollapsed ? null : userId;
+                                collapsedUserId = isCollapsed ? null : userId;
                               });
                             },
                             child: Icon(
@@ -199,16 +188,15 @@ class _RoutePageState extends ConsumerState<RoutePage> {
 
                       const SizedBox(height: 15),
                       Column(
-                        children: (isCollapsed
-                                ? [userOrders.first]
-                                : userOrders)
-                            .map(
-                              (order) => Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: DeliveryCard(order: order),
-                              ),
-                            )
-                            .toList(),
+                        children:
+                            (isCollapsed ? [userOrders.first] : userOrders)
+                                .map(
+                                  (order) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: DeliveryCard(order: order),
+                                  ),
+                                )
+                                .toList(),
                       ),
                       const Divider(color: Colors.grey),
                     ],
@@ -218,7 +206,8 @@ class _RoutePageState extends ConsumerState<RoutePage> {
             );
           },
           loading: () => const Center(
-              child: CircularProgressIndicator(color: Colors.white)),
+            child: CircularProgressIndicator(color: Colors.white),
+          ),
           error: (err, _) => Center(
             child: Text(
               '❌ Error: $err',
@@ -230,8 +219,6 @@ class _RoutePageState extends ConsumerState<RoutePage> {
     );
   }
 }
-
-
 
 class DeliveryMapScreen extends ConsumerStatefulWidget {
   const DeliveryMapScreen({super.key});
@@ -654,13 +641,13 @@ class DeliveryCard extends ConsumerWidget {
                 ),
               ),
               onPressed: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => DeliveryConfirmationScreen(order: order),
-    ),
-  );
-},
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DeliveryConfirmationScreen(order: order),
+                  ),
+                );
+              },
 
               child: const Text(
                 'Submit as Delivered',
@@ -675,6 +662,4 @@ class DeliveryCard extends ConsumerWidget {
       ),
     );
   }
-
- 
 }

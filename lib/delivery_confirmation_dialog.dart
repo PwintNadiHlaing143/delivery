@@ -32,7 +32,7 @@ class _DeliveryConfirmationScreenState
   void initState() {
     super.initState();
     final order = widget.order;
-    //final remainingQuantity = order.quantity - (order.deliveredQuantity ?? 0);
+
     isReturnBottleEnabled = order.productName.toString().contains("20");
     deliveryController = TextEditingController(text: order.quantity.toString());
     cashController = TextEditingController(
@@ -130,7 +130,6 @@ class _DeliveryConfirmationScreenState
       changeReturned: changeReturned,
       remainingBottle: remainingQuantity,
     );
-
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -195,7 +194,6 @@ class _DeliveryConfirmationScreenState
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
-    //final remainingQuantity = order.quantity - int.tryParse(deliveryController.text);
 
     return Scaffold(
       backgroundColor: const Color(0xFF1E1E2C),
@@ -470,14 +468,6 @@ class _DeliveryConfirmationScreenState
     padding: const EdgeInsets.only(bottom: 5),
     child: Text(text, style: const TextStyle(color: Colors.white70)),
   );
-
-  //   Widget _readonlyField(TextEditingController controller) => TextField(
-
-  //   controller: controller,
-  //   readOnly: true,
-  //   decoration: _inputDecoration("0.00"),
-  //   style: const TextStyle(color: Colors.white, fontSize: 14),
-  // );
 
   Widget _editableField(
     TextEditingController controller, {
